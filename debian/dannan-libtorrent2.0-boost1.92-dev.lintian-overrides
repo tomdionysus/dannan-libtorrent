@@ -1,0 +1,7 @@
+# The stack's libtorrent sits under its own prefix so that it never touches
+# Debian's libtorrent-rasterbar, which other software on the same node may use.
+dannan-libtorrent2.0-boost1.92-dev: dir-or-file-in-opt [opt/dannan/]
+dannan-libtorrent2.0-boost1.92-dev: dir-or-file-in-opt [opt/dannan/libtorrent-2.0.11-boost1.92/*]
+# Published in the tomcully.com repository, never uploaded to Debian: there is
+# no ITP bug to close.
+dannan-libtorrent2.0-boost1.92-dev: initial-upload-closes-no-bugs [usr/share/doc/dannan-libtorrent2.0-boost1.92-dev/changelog.Debian.gz:1]

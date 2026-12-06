@@ -1,0 +1,6 @@
+dannan-libtorrent (2.0.11-1) trixie; urgency=medium
+
+  * libtorrent-rasterbar 2.0.11, unmodified, built against the stack's Boost
+    1.92.0 under /opt/dannan/libtorrent-2.0.11-boost1.92.
+
+ -- tomdionysus <tomdionysus@users.noreply.github.com>  Sun, 06 Dec 2026 15:30:00 +0000

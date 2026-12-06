@@ -1,0 +1,48 @@
+Source: dannan-libtorrent
+Section: libs
+Priority: optional
+Maintainer: tomdionysus <tomdionysus@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ cmake,
+ ninja-build,
+ dannan-boost1.92-dev,
+ libssl-dev,
+Standards-Version: 4.7.0
+Homepage: https://libtorrent.org/
+Rules-Requires-Root: no
+
+Package: dannan-libtorrent2.0-boost1.92
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+Description: libtorrent-rasterbar 2.0.11 built on the Dannan stack's Boost 1.92
+ libtorrent-rasterbar, the C++ BitTorrent library, at 2.0.11, unmodified,
+ compiled against Boost 1.92.0 from dannan-boost1.92-dev rather than Debian's
+ Boost, so that a program built on the stack's Boost and libtorrent agree on
+ every Boost type they share.
+ .
+ This package holds the shared library, libtorrent-rasterbar.so.2.0, under
+ /opt/dannan/libtorrent-2.0.11-boost1.92. It installs beside Debian's
+ libtorrent-rasterbar2.0t64 without touching it and adds nothing to the
+ linker's search path: a program reaches it through its RUNPATH.
+
+Package: dannan-libtorrent2.0-boost1.92-dev
+Section: libdevel
+Architecture: any
+Depends:
+ dannan-libtorrent2.0-boost1.92 (= ${binary:Version}),
+ dannan-boost1.92-dev,
+ libssl-dev,
+ ${misc:Depends},
+Description: libtorrent-rasterbar 2.0.11 on the stack's Boost 1.92 (development files)
+ The headers, the link library, the pkg-config file and the CMake package
+ configuration of libtorrent-rasterbar 2.0.11 built against Boost 1.92.0,
+ under /opt/dannan/libtorrent-2.0.11-boost1.92. The CMake configuration
+ requires Boost 1.92.0 exactly, from /opt/dannan/boost-1.92.0, and fails
+ rather than take another Boost.
+ .
+ A project finds it with find_package(LibtorrentRasterbar 2.0.11 CONFIG)
+ and LibtorrentRasterbar_ROOT=/opt/dannan/libtorrent-2.0.11-boost1.92, and
+ links with that prefix's lib directory in its RUNPATH.

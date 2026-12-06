@@ -1,0 +1,15 @@
+/build/
+/build-*/
+CLAUDE.local.md
+.basemind/
+.DS_Store
+/upstream/*.tar.xz
+debian/build/
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/dannan-libtorrent*/
+debian/tmp/
+debian/*.substvars
+debian/*.debhelper.log
+debian/*.debhelper

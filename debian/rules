@@ -1,0 +1,102 @@
+#!/usr/bin/make -f
+#
+# Dannan Libtorrent - libtorrent for the Stack
+#
+# Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+# Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+#
+# Debian's libtorrent-rasterbar source, checked against upstream/SHA256SUMS,
+# built as Debian builds it (CMake and Ninja, the distribution's build flags)
+# with one difference: Boost is the stack's, found under its own prefix only.
+# The library installs under a prefix that names both versions. The upstream
+# version comes from debian/changelog, the Boost version from debian/control.
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+include /usr/share/dpkg/pkg-info.mk
+include /usr/share/dpkg/buildopts.mk
+
+UPSTREAM := $(DEB_VERSION_UPSTREAM)
+SERIES := $(word 1,$(subst ., ,$(UPSTREAM))).$(word 2,$(subst ., ,$(UPSTREAM)))
+BOOST := $(shell sed -n 's|.*/opt/dannan/boost-\([0-9][0-9.]*[0-9]\).*|\1|p' debian/control | head -1)
+BOOST_SERIES := $(word 1,$(subst ., ,$(BOOST))).$(word 2,$(subst ., ,$(BOOST)))
+BOOST_PREFIX := /opt/dannan/boost-$(BOOST)
+PACKAGE := dannan-libtorrent$(SERIES)-boost$(BOOST_SERIES)
+PREFIX := /opt/dannan/libtorrent-$(UPSTREAM)-boost$(BOOST_SERIES)
+NAME := libtorrent-rasterbar_$(UPSTREAM).orig.tar.xz
+SRC := $(CURDIR)/debian/build/libtorrent-rasterbar-$(UPSTREAM)
+BUILD := $(CURDIR)/debian/build/obj
+STAGE := $(CURDIR)/debian/tmp
+CONFIG := $(STAGE)$(PREFIX)/lib/cmake/LibtorrentRasterbar/LibtorrentRasterbarConfig.cmake
+BOOST_PIN := find_dependency(Boost $(BOOST) EXACT CONFIG PATHS $(BOOST_PREFIX) NO_DEFAULT_PATH)
+JOBS := $(or $(DEB_BUILD_OPTION_PARALLEL),1)
+TESTS := $(if $(filter nocheck,$(DEB_BUILD_OPTIONS)),OFF,ON)
+
+%:
+	dh $@
+
+# The tarball is fetched beside its checksum by tools/build-deb.sh; nothing
+# unchecked is unpacked.
+override_dh_auto_configure:
+	test -n "$(BOOST)"
+	cd upstream && sha256sum --check --strict SHA256SUMS
+	rm -rf debian/build
+	mkdir -p debian/build
+	tar -xJf upstream/$(NAME) -C debian/build
+	cmake -S $(SRC) -B $(BUILD) -G Ninja \
+		-DCMAKE_BUILD_TYPE=None \
+		-DCMAKE_INSTALL_PREFIX=$(PREFIX) \
+		-DCMAKE_INSTALL_LIBDIR=lib \
+		-DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+		-DBoost_ROOT=$(BOOST_PREFIX) \
+		-DBoost_NO_SYSTEM_PATHS=ON \
+		-Dpython-bindings=OFF \
+		-Dbuild_tests=$(TESTS)
+	grep -qx 'Boost_DIR:PATH=$(BOOST_PREFIX)/lib/cmake/Boost-$(BOOST)' $(BUILD)/CMakeCache.txt
+
+# Every compile line names the stack's Boost and no other.
+override_dh_auto_build:
+	cmake --build $(BUILD) -j$(JOBS)
+	grep -q -- '-isystem $(BOOST_PREFIX)/include' $(BUILD)/compile_commands.json
+	if grep -E -- '-I ?/usr/include/boost|-isystem ?/usr/include/boost' $(BUILD)/compile_commands.json; then \
+		echo 'a compile line names Debian Boost' >&2; exit 1; fi
+
+# libtorrent's own tests, all of them.
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	cd $(BUILD)/test && ctest --output-on-failure --timeout 600 -j$(JOBS)
+endif
+
+# The installed CMake configuration names Boost without a version; it is
+# pinned to the stack's, so a consumer that found another Boost fails rather
+# than mix the two.
+override_dh_auto_install:
+	DESTDIR=$(STAGE) cmake --install $(BUILD)
+	grep -qx 'find_dependency(Boost)' $(CONFIG)
+	sed -i 's|^find_dependency(Boost)$$|$(BOOST_PIN)|' $(CONFIG)
+	grep -qxF '$(BOOST_PIN)' $(CONFIG)
+	if grep -rlF '$(CURDIR)' $(STAGE); then echo 'the build path is recorded in the files above' >&2; exit 1; fi
+	if find $(STAGE) -path '$(STAGE)$(PREFIX)' -prune -o -type f -print | grep .; then \
+		echo 'a file outside $(PREFIX)' >&2; exit 1; fi
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	cmake -S test/consumer -B debian/build/consumer -DCMAKE_BUILD_TYPE=Release \
+		-DLibtorrentRasterbar_ROOT=$(STAGE)$(PREFIX) \
+		-DEXPECTED_LIBTORRENT_VERSION=$(UPSTREAM) -DEXPECTED_BOOST_VERSION=$(BOOST)
+	cmake --build debian/build/consumer -j$(JOBS)
+	cd debian/build/consumer && ./consumer
+endif
+
+override_dh_install:
+	dh_install --autodest -p$(PACKAGE) $(patsubst /%,%,$(PREFIX))/lib/libtorrent-rasterbar.so.*
+	dh_install --autodest -p$(PACKAGE)-dev \
+		$(patsubst /%,%,$(PREFIX))/include \
+		$(patsubst /%,%,$(PREFIX))/lib/libtorrent-rasterbar.so \
+		$(patsubst /%,%,$(PREFIX))/lib/pkgconfig \
+		$(patsubst /%,%,$(PREFIX))/lib/cmake \
+		$(patsubst /%,%,$(PREFIX))/share
+
+# The library is not in the linker's search path, so no ldconfig trigger.
+override_dh_makeshlibs:
+	dh_makeshlibs -p$(PACKAGE) --noscripts -V '$(PACKAGE) (>= $(UPSTREAM))'
+
+override_dh_auto_clean:
+	rm -rf debian/build

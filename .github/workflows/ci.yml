@@ -1,0 +1,83 @@
+#
+# Dannan Libtorrent - libtorrent for the Stack
+#
+# Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+# Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+#
+# tools/ci.sh's steps on Debian 13, as the nodes have it: the header, format and
+# naming check, and the packages built (libtorrent's tests and the consumer
+# inside), linted, installed and used, on x86-64 and on arm64 as a Pi builds
+# them. The stack's Boost comes from dannan-boost's tag first.
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+    paths-ignore: ["TODO/**", "*.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DANNAN_BOOST_TAG: 1.92.0
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: debian:trixie
+    steps:
+      - name: Install packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates dpkg-dev clang-format
+
+      - uses: actions/checkout@v7
+
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: check
+        run: tools/ci.sh check
+
+  deb:
+    name: deb (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86-64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    container:
+      image: debian:trixie
+    steps:
+      - name: Install packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates curl dpkg-dev debhelper lintian g++ cmake ninja-build
+
+      - uses: actions/checkout@v7
+
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: The stack's Boost
+        run: |
+          git clone --quiet --depth 1 --branch "$DANNAN_BOOST_TAG" https://github.com/tomdionysus/dannan-boost.git ../dannan-boost
+          ../dannan-boost/tools/ci.sh install-deb "$DANNAN_BOOST_TAG"
+
+      - name: deb
+        run: tools/ci.sh deb
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb-${{ matrix.arch }}
+          path: build-deb/
