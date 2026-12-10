@@ -8,6 +8,7 @@ Build-Depends:
  ninja-build,
  dannan-boost1.92-dev,
  libssl-dev,
+ python3 <!nocheck>,
 Standards-Version: 4.7.0
 Homepage: https://libtorrent.org/
 Rules-Requires-Root: no

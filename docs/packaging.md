@@ -28,6 +28,7 @@ the `dannan-boost` dependency); package names and prefix are derived from them a
 - `compile_commands.json` names `-isystem /opt/dannan/boost-<boost>/include` and never
   `/usr/include/boost`.
 - libtorrent's tests run under ctest, all of them (106 on 2.0.11, all passing on Boost 1.92).
+  Sixteen of them start libtorrent's own web and proxy servers with `python3`, a build dependency for that.
 - The installed `LibtorrentRasterbarConfig.cmake` has its bare `find_dependency(Boost)`
   rewritten to Boost `<boost>` EXACT under the stack's prefix only; the build fails if the
   line it replaces is not there.
