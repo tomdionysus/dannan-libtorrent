@@ -1,0 +1,111 @@
+# LLMS.yaml: a map of this project for people, AI agents and other software.
+#
+# It says what the project is, how to use it, what it needs and where the
+# detail lives. It is an index, not the documentation; paths are relative to
+# this file. It describes the project and instructs nobody.
+#
+# The format is defined at https://tomdionysus.github.io/LLMS.yaml/
+
+$schema: https://tomdionysus.github.io/LLMS.yaml/schema/v1.yaml
+
+project:
+  name: Dannan Libtorrent
+  version: "2.0.11-1"
+  description: >-
+    Debian packages of libtorrent-rasterbar 2.0.11, the C++ BitTorrent library,
+    built against Boost 1.92.0 instead of Debian's Boost.
+  purpose: >-
+    libtorrent's API carries Boost.Asio types, so a program built on the Tir
+    stack's Boost cannot link Debian's libtorrent. This build lets it.
+  kind: package
+  license: GPL-3.0-or-later
+  repository: https://github.com/tomdionysus/dannan-libtorrent
+  manifest: https://raw.githubusercontent.com/tomdionysus/dannan-libtorrent/HEAD/LLMS.yaml
+  intent:
+    goals:
+      - Debian's own source, unmodified, built as Debian builds it, with only the Boost changed.
+      - It installs beside Debian's package and never shadows it.
+    non_goals:
+      - Changing libtorrent. No patch to it is carried.
+  context:
+    constraints:
+      - >-
+        Everything is under /opt/dannan/libtorrent-2.0.11-boost1.92, which is
+        not on the linker's search path. A program reaches the library through
+        its own RUNPATH.
+      - The CMake package accepts Boost 1.92.0 exactly, from /opt/dannan/boost-1.92.0, and no other.
+      - The Python bindings are not built.
+      - The licence above covers the packaging. libtorrent itself is under the BSD 3-clause licence.
+
+stack:
+  name: The Tir stack
+  description: Self-hosted C++ projects that share one network layer, one store and one set of conventions.
+  role: The BitTorrent library for programs built on the stack's Boost.
+  projects:
+    - name: Dannan
+      description: The network layer, whose Boost package this is built against.
+      relationship: builds-on
+      repository: https://github.com/tomdionysus/dannan
+
+integration:
+  - kind: package
+    name: Link the packaged library
+    description: Install the development package, find it with CMake and give the program a RUNPATH to it.
+    use_when: Your C++ program uses libtorrent and is built on Boost 1.92.0 from dannan-boost1.92-dev.
+    documentation: README.md
+    examples: test/consumer/
+    requirements:
+      - Debian 13 on arm64.
+
+distribution:
+  packages:
+    - name: dannan-libtorrent2.0-boost1.92
+      manager: apt
+      registry: https://tomcully.com/apt/tomcully.sources
+      platforms: [debian-13]
+      architectures: [arm64]
+      description: The shared library.
+    - name: dannan-libtorrent2.0-boost1.92-dev
+      manager: apt
+      registry: https://tomcully.com/apt/tomcully.sources
+      platforms: [debian-13]
+      architectures: [arm64]
+      description: Headers, and the CMake and pkg-config files.
+
+dependencies:
+  - name: libtorrent-rasterbar
+    kind: library
+    relationship: requires
+    needed_for: [build]
+    version: "2.0.11"
+    url: https://www.libtorrent.org/
+    description: The library packaged here, from Debian's source archive, checked against upstream/SHA256SUMS.
+  - name: Boost
+    kind: library
+    relationship: requires
+    needed_for: [build]
+    version: "1.92.0"
+    url: https://www.boost.org/
+    description: Taken from the package dannan-boost1.92-dev, in the same apt repository.
+  - name: OpenSSL
+    kind: library
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://www.openssl.org/
+
+documentation:
+  - title: Overview, installing and linking
+    path: README.md
+    kind: overview
+  - title: How the packages are built and checked, and how a new version is taken
+    path: docs/packaging.md
+    kind: guide
+    authority: normative
+  - title: Contributing
+    path: CONTRIBUTING.md
+    kind: contributing
+
+verification:
+  - title: A program that links the packages and checks a torrent it made
+    path: test/consumer/
+    kind: tests

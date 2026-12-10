@@ -46,6 +46,7 @@ no other; configuration fails if it is missing.
 - [docs/packaging.md](docs/packaging.md): how the packages are built, checked and tested,
   and how a new libtorrent or Boost is taken.
 - [CONTRIBUTING.md](CONTRIBUTING.md): the rules for changes.
+- [LLMS.yaml](LLMS.yaml): a map of this project for people and for AI agents.
 
 ## Licence
 
